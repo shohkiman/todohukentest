@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>都道府県マスター！ Ver.2</title>
+<style>
+  :root{
+    --bg:#fff9ef; --ink:#273043; --muted:#6b7280; --panel:#fff;
+    --line:#e7dfd2; --accent:#ffb703; --accent2:#4cc9f0;
+    --good:#2a9d8f; --bad:#e76f51; --sea:#e7f7ff;
+    --land:#f4f0df; --border:#7f8c8d;
+    --shadow:0 12px 30px rgba(39,48,67,.12);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:"Hiragino Maru Gothic ProN","Yu Gothic","Meiryo",system-ui,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(circle at 10% 0%, #fff3c4 0, transparent 28%),
+      radial-gradient(circle at 90% 10%, #dff7ff 0, transparent 25%),
+      var(--bg);
+    min-height:100vh;
+  }
+  button{font:inherit}
+  .app{max-width:1220px;margin:0 auto;padding:18px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+  h1{margin:0;font-size:clamp(24px,4vw,42px);letter-spacing:.02em}
+  .sub{color:var(--muted);font-weight:700}
+  .stats{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .pill{background:#fff;border:2px solid var(--line);border-radius:999px;padding:8px 12px;font-weight:800}
+  .pill b{font-size:1.15em}
+  .top-card,.panel{
+    background:var(--panel);border:2px solid var(--line);border-radius:24px;
+    box-shadow:var(--shadow)
+  }
+  .top-card{padding:18px;text-align:center;margin-bottom:16px}
+  .roulette-label{font-size:13px;color:var(--muted);font-weight:800;letter-spacing:.08em}
+  #prefecturePrompt{font-size:clamp(34px,7vw,64px);font-weight:900;margin:6px 0 12px;min-height:1.2em}
+  .main-grid{display:grid;grid-template-columns:1.3fr .9fr;gap:16px}
+  .panel{padding:16px;min-width:0}
+  .panel h2{margin:0 0 10px;font-size:20px;display:flex;align-items:center;gap:8px}
+  .map-wrap{
+    position:relative;min-height:555px;border-radius:20px;overflow:hidden;
+    background:var(--sea);border:2px solid #cfeaf5
+  }
+  #mapSvg{width:100%;height:555px;display:block;touch-action:manipulation}
+  .pref-path{
+    fill:var(--land);
+    stroke:var(--border);
+    stroke-width:1.6;
+    vector-effect:non-scaling-stroke;
+    cursor:pointer;
+    transition:fill .12s ease, stroke-width .12s ease;
+    outline:none;
+  }
+  .pref-path:hover{fill:#fff4bf;stroke:#4d5968;stroke-width:2}
+  .pref-path.selected{fill:#ffe08a;stroke:#ff9800;stroke-width:3.5}
+  .pref-path.correct{fill:#aeead4;stroke:var(--good);stroke-width:4}
+  .pref-path.wrong{fill:#ffc8bc;stroke:var(--bad);stroke-width:4}
+  .pref-path.answer{animation:pulse 1s infinite}
+  @keyframes pulse{
+    0%,100%{filter:drop-shadow(0 0 0 rgba(42,157,143,0))}
+    50%{filter:drop-shadow(0 0 7px rgba(42,157,143,.95))}
+  }
+  .map-status{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    padding:20px;text-align:center;font-weight:900;color:#52606d;background:rgba(231,247,255,.92)
+  }
+  .map-status.hidden{display:none}
+  .canvas-box{border:3px dashed #c9c3b8;border-radius:20px;overflow:hidden;background:#fff}
+  canvas{
+    display:block;width:100%;height:310px;
+    background:
+      linear-gradient(90deg,transparent 49.5%,#f0ede7 50%,transparent 50.5%),
+      linear-gradient(transparent 49.5%,#f0ede7 50%,transparent 50.5%),#fff;
+    touch-action:none;
+  }
+  .controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .btn{
+    border:0;border-radius:16px;padding:12px 18px;font-weight:900;
+    cursor:pointer;box-shadow:0 5px 0 rgba(39,48,67,.12);transition:.12s ease
+  }
+  .btn:active{transform:translateY(2px);box-shadow:0 3px 0 rgba(39,48,67,.12)}
+  .btn-primary{background:var(--accent);color:#3b2a00}
+  .btn-blue{background:var(--accent2);color:#073b4c}
+  .btn-light{background:#f5f1e8;color:var(--ink)}
+  .btn-danger{background:#ffd9d0;color:#7f1d1d}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .big-action{width:100%;margin-top:14px;padding:16px;font-size:22px}
+  #message{
+    min-height:88px;margin-top:12px;border-radius:18px;padding:14px;
+    background:#f8f7f4;border:2px solid var(--line);line-height:1.55;font-weight:800
+  }
+  .answer-kanji{font-size:clamp(34px,6vw,58px);letter-spacing:.18em;font-weight:900;margin-top:4px}
+  .self-check{
+    display:none;margin-top:12px;padding:14px;border-radius:18px;
+    background:#fff7db;border:2px solid #f5d66d
+  }
+  .self-check strong{display:block;margin-bottom:8px}
+  .self-check .controls{margin-top:0}
+  .footer-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  .progress{margin-top:12px;height:14px;border-radius:999px;background:#eee8de;overflow:hidden}
+  .progress>div{height:100%;width:0%;background:linear-gradient(90deg,#ffd166,#06d6a0);transition:.35s ease}
+  .legend{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5}
+  .spark{position:fixed;pointer-events:none;font-size:26px;animation:spark .8s ease-out forwards}
+  @keyframes spark{
+    from{transform:translate(0,0) scale(.6);opacity:1}
+    to{transform:translate(var(--dx),var(--dy)) scale(1.4);opacity:0}
+  }
+  @media(max-width:850px){
+    .main-grid{grid-template-columns:1fr}
+    .map-wrap{min-height:500px}
+    #mapSvg{height:500px}
+  }
+  @media(max-width:520px){
+    .app{padding:10px}
+    .panel,.top-card{border-radius:18px;padding:12px}
+    .map-wrap{min-height:430px}
+    #mapSvg{height:430px}
+    canvas{height:260px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>🗾 都道府県マスター！</h1>
+      <div class="sub">場所と漢字をセットで覚えよう</div>
+    </div>
+    <div class="stats">
+      <div class="pill">挑戦 <b id="count">0</b>/47</div>
+      <div class="pill">場所 <b id="mapScore">0</b></div>
+      <div class="pill">漢字 <b id="kanjiScore">0</b></div>
+    </div>
+  </header>
+
+  <section class="top-card">
+    <div class="roulette-label">こんかいの もんだい</div>
+    <div id="prefecturePrompt">地図をよみこみ中…</div>
+    <button id="startBtn" class="btn btn-primary" disabled>🎰 スタート！</button>
+    <div class="progress"><div id="progressBar"></div></div>
+  </section>
+
+  <div class="main-grid">
+    <section class="panel">
+      <h2>📍 ① ばしょをクリック</h2>
+      <div class="map-wrap">
+        <svg id="mapSvg" viewBox="0 0 760 620" role="img" aria-label="47都道府県の境界が表示された日本地図"></svg>
+        <div id="mapStatus" class="map-status">日本地図をよみこんでいます…</div>
+      </div>
+      <div class="legend">
+        都道府県の形そのものをクリックして答えます。<br>
+        地図データ：47都道府県だけの行政区域境界データを利用（市区町村境界は表示しません）。
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>✍️ ② かんじで書こう</h2>
+      <div class="canvas-box"><canvas id="drawCanvas"></canvas></div>
+      <div class="controls">
+        <button id="undoBtn" class="btn btn-light">↩ ひとつ戻す</button>
+        <button id="clearBtn" class="btn btn-danger">🧽 全部消す</button>
+      </div>
+
+      <button id="decideBtn" class="btn btn-blue big-action" disabled>✅ 決定！</button>
+      <div id="message">地図を読み込んでいます。</div>
+
+      <div id="selfCheck" class="self-check">
+        <strong>正解の漢字と見くらべて、ちゃんと書けた？</strong>
+        <div class="controls">
+          <button id="kanjiOkBtn" class="btn btn-primary">⭕ 書けた！</button>
+          <button id="kanjiNgBtn" class="btn btn-danger">❌ まちがえた</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="footer-actions">
+    <button id="reviewBtn" class="btn btn-light" disabled>🔁 まちがえた県だけ復習</button>
+    <button id="resetBtn" class="btn btn-light">🆕 はじめから</button>
+  </div>
+</div>
+
+<script type="module">
+const prefectures = [
+["北海道","ほっかいどう"],["青森県","あおもりけん"],["岩手県","いわてけん"],["宮城県","みやぎけん"],
+["秋田県","あきたけん"],["山形県","やまがたけん"],["福島県","ふくしまけん"],["茨城県","いばらきけん"],
+["栃木県","とちぎけん"],["群馬県","ぐんまけん"],["埼玉県","さいたまけん"],["千葉県","ちばけん"],
+["東京都","とうきょうと"],["神奈川県","かながわけん"],["新潟県","にいがたけん"],["富山県","とやまけん"],
+["石川県","いしかわけん"],["福井県","ふくいけん"],["山梨県","やまなしけん"],["長野県","ながのけん"],
+["岐阜県","ぎふけん"],["静岡県","しずおかけん"],["愛知県","あいちけん"],["三重県","みえけん"],
+["滋賀県","しがけん"],["京都府","きょうとふ"],["大阪府","おおさかふ"],["兵庫県","ひょうごけん"],
+["奈良県","ならけん"],["和歌山県","わかやまけん"],["鳥取県","とっとりけん"],["島根県","しまねけん"],
+["岡山県","おかやまけん"],["広島県","ひろしまけん"],["山口県","やまぐちけん"],["徳島県","とくしまけん"],
+["香川県","かがわけん"],["愛媛県","えひめけん"],["高知県","こうちけん"],["福岡県","ふくおかけん"],
+["佐賀県","さがけん"],["長崎県","ながさきけん"],["熊本県","くまもとけん"],["大分県","おおいたけん"],
+["宮崎県","みやざきけん"],["鹿児島県","かごしまけん"],["沖縄県","おきなわけん"]
+].map(([n,h],i)=>({n,h,code:i+1}));
+
+const nameToIndex = new Map(prefectures.map((p,i)=>[p.n,i]));
+let remaining=[], wrongSet=new Set(), current=null, selected=null, answered=false;
+let count=0,mapScore=0,kanjiScore=0, currentMapCorrect=false;
+let strokes=[], currentStroke=null;
+let mapReady=false;
+
+const $=id=>document.getElementById(id);
+const promptEl=$("prefecturePrompt"),startBtn=$("startBtn"),decideBtn=$("decideBtn");
+const messageEl=$("message"),selfCheck=$("selfCheck"),countEl=$("count");
+const mapScoreEl=$("mapScore"),kanjiScoreEl=$("kanjiScore"),progressBar=$("progressBar");
+const reviewBtn=$("reviewBtn"),mapStatus=$("mapStatus"),svg=$("mapSvg");
+
+function featureName(feature){
+  const vals=Object.values(feature.properties||{}).filter(v=>typeof v==="string");
+  for(const v of vals){
+    if(nameToIndex.has(v)) return v;
+  }
+  const text=vals.join(" ");
+  return prefectures.find(p=>text.includes(p.n))?.n || null;
+}
+
+async function buildRealMap(){
+  try{
+    const [d3, topo] = await Promise.all([
+      import("https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm"),
+      import("https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/+esm")
+    ]);
+
+    const url="https://cdn.jsdelivr.net/gh/kyodo-official/japan-choropleth@main/data/topojson/prefectures.topojson";
+    const res=await fetch(url);
+    if(!res.ok) throw new Error("地図データ HTTP "+res.status);
+    const topology=await res.json();
+    const objectKey=Object.keys(topology.objects)[0];
+    const geo=topo.feature(topology,topology.objects[objectKey]);
+    const features=(geo.features||[]).filter(f=>featureName(f));
+
+    if(features.length<47) throw new Error("47都道府県を認識できませんでした ("+features.length+")");
+
+    const projection=d3.geoMercator().fitExtent([[35,25],[725,595]],{
+      type:"FeatureCollection",features
+    });
+    const path=d3.geoPath(projection);
+
+    svg.innerHTML="";
+    for(const f of features){
+      const name=featureName(f);
+      const i=nameToIndex.get(name);
+      const p=document.createElementNS("http://www.w3.org/2000/svg","path");
+      p.setAttribute("d",path(f));
+      p.classList.add("pref-path");
+      p.dataset.index=String(i);
+      p.setAttribute("tabindex","0");
+      p.setAttribute("aria-label",name);
+      p.addEventListener("click",()=>selectPref(i));
+      p.addEventListener("keydown",e=>{
+        if(e.key==="Enter"||e.key===" "){e.preventDefault();selectPref(i);}
+      });
+      svg.appendChild(p);
+    }
+
+    mapReady=true;
+    mapStatus.classList.add("hidden");
+    startBtn.disabled=false;
+    promptEl.textContent="スタートをおしてね！";
+    messageEl.textContent="スタートしたら、地図をクリックして漢字を書いてね。";
+    newFullGame();
+  }catch(err){
+    console.error(err);
+    mapStatus.textContent="地図を読み込めませんでした。インターネット接続を確認して、ページを再読み込みしてください。";
+    promptEl.textContent="地図の読み込みエラー";
+    messageEl.textContent="この版は実際の都道府県境界データをインターネットから読み込みます。";
+  }
+}
+
+function clearMapClasses(){
+  document.querySelectorAll(".pref-path").forEach(el=>el.classList.remove("selected","correct","wrong","answer"));
+}
+function selectPref(i){
+  if(!mapReady||current===null||answered)return;
+  selected=i;
+  document.querySelectorAll(".pref-path").forEach(el=>el.classList.remove("selected"));
+  document.querySelector(`.pref-path[data-index="${i}"]`)?.classList.add("selected");
+  decideBtn.disabled=false;
+}
+function newFullGame(){
+  if(!mapReady)return;
+  remaining=prefectures.map((_,i)=>i);
+  wrongSet.clear(); count=0;mapScore=0;kanjiScore=0;
+  updateStats();current=null;selected=null;answered=false;
+  promptEl.textContent="スタートをおしてね！";
+  startBtn.textContent="🎰 スタート！";startBtn.disabled=false;decideBtn.disabled=true;
+  reviewBtn.disabled=true;messageEl.textContent="スタートしたら、地図をクリックして漢字を書いてね。";
+  selfCheck.style.display="none";clearMapClasses();clearCanvas();
+}
+function runRoulette(){
+  if(remaining.length===0){finishGame();return;}
+  startBtn.disabled=true;decideBtn.disabled=true;selfCheck.style.display="none";
+  clearMapClasses();clearCanvas();selected=null;answered=false;
+  let ticks=0;
+  const timer=setInterval(()=>{
+    const r=remaining[Math.floor(Math.random()*remaining.length)];
+    promptEl.textContent=prefectures[r].h;
+    if(++ticks>18){
+      clearInterval(timer);
+      const pos=Math.floor(Math.random()*remaining.length);
+      current=remaining.splice(pos,1)[0];
+      promptEl.textContent=prefectures[current].h;
+      messageEl.textContent="① 地図で場所をクリック → ② 漢字を書いたら「決定！」";
+      startBtn.textContent="🎰 つぎの問題";
+    }
+  },70);
+}
+function decide(){
+  if(current===null||selected===null||answered)return;
+  answered=true;count++;
+  currentMapCorrect=selected===current;
+  if(currentMapCorrect)mapScore++;else wrongSet.add(current);
+
+  const sel=document.querySelector(`.pref-path[data-index="${selected}"]`);
+  const cor=document.querySelector(`.pref-path[data-index="${current}"]`);
+  if(currentMapCorrect){
+    sel?.classList.remove("selected");sel?.classList.add("correct","answer");sparkle();
+  }else{
+    sel?.classList.remove("selected");sel?.classList.add("wrong");
+    cor?.classList.add("correct","answer");
+  }
+  messageEl.innerHTML=
+    `${currentMapCorrect?"⭕ 場所は正解！":"❌ 場所はちがうよ。緑色が正解！"}<br>`+
+    `正しい漢字は…<div class="answer-kanji">${prefectures[current].n}</div>`;
+  selfCheck.style.display="block";decideBtn.disabled=true;updateStats();
+}
+function registerKanji(ok){
+  if(!answered)return;
+  if(ok){kanjiScore++;sparkle();}else wrongSet.add(current);
+  updateStats();selfCheck.style.display="none";startBtn.disabled=false;
+  if(remaining.length===0)finishGame();
+  else messageEl.innerHTML+=`<br><b>${ok?"漢字も⭕！":"漢字は復習しよう！"}</b>　「つぎの問題」をおしてね。`;
+}
+function finishGame(){
+  startBtn.disabled=true;decideBtn.disabled=true;selfCheck.style.display="none";
+  reviewBtn.disabled=wrongSet.size===0;
+  promptEl.textContent=wrongSet.size===0?"🎉 47都道府県 制覇！":"🏁 おつかれさま！";
+  messageEl.innerHTML=`場所：<b>${mapScore}/47</b>　漢字：<b>${kanjiScore}/47</b><br>`+
+    (wrongSet.size===0?"パーフェクト！すごい！✨":`復習する県は <b>${wrongSet.size}こ</b>。下の「まちがえた県だけ復習」を押そう！`);
+  sparkle(true);
+}
+function startReview(){
+  remaining=[...wrongSet];wrongSet.clear();count=0;mapScore=0;kanjiScore=0;
+  updateStats();current=null;selected=null;answered=false;reviewBtn.disabled=true;
+  startBtn.disabled=false;startBtn.textContent="🔁 復習スタート！";
+  promptEl.textContent="まちがえた県をもう一回！";
+  messageEl.textContent="復習モードです。全部できるまでチャレンジ！";
+  clearMapClasses();clearCanvas();
+}
+function updateStats(){
+  countEl.textContent=count;mapScoreEl.textContent=mapScore;kanjiScoreEl.textContent=kanjiScore;
+  progressBar.style.width=Math.min(100,(count/47)*100)+"%";
+}
+function sparkle(big=false){
+  const chars=["✨","⭐","🌟","💮"],total=big?28:12;
+  for(let i=0;i<total;i++){
+    const s=document.createElement("div");s.className="spark";
+    s.textContent=chars[Math.floor(Math.random()*chars.length)];
+    s.style.left=(50+Math.random()*10-5)+"vw";s.style.top=(45+Math.random()*10-5)+"vh";
+    s.style.setProperty("--dx",(Math.random()*260-130)+"px");
+    s.style.setProperty("--dy",(Math.random()*240-180)+"px");
+    document.body.appendChild(s);setTimeout(()=>s.remove(),900);
+  }
+}
+
+// 手書きキャンバス（AI/OCRへ送れるよう、描画はCanvasに保持）
+const canvas=$("drawCanvas"),ctx=canvas.getContext("2d");
+function resizeCanvas(){
+  const rect=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+  const old=strokes.map(s=>s.map(p=>({...p})));
+  canvas.width=Math.max(1,Math.floor(rect.width*dpr));
+  canvas.height=Math.max(1,Math.floor(rect.height*dpr));
+  ctx.setTransform(dpr,0,0,dpr,0,0);strokes=old;redraw();
+}
+function getPos(e){
+  const r=canvas.getBoundingClientRect();
+  return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
+}
+function startDraw(e){e.preventDefault();currentStroke=[getPos(e)];strokes.push(currentStroke);canvas.setPointerCapture?.(e.pointerId);}
+function moveDraw(e){if(!currentStroke)return;e.preventDefault();currentStroke.push(getPos(e));redraw();}
+function endDraw(){currentStroke=null;}
+function redraw(){
+  const r=canvas.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);
+  ctx.lineCap="round";ctx.lineJoin="round";ctx.strokeStyle="#111827";ctx.lineWidth=7;
+  strokes.forEach(stroke=>{
+    if(!stroke.length)return;ctx.beginPath();
+    stroke.forEach((p,j)=>{const x=p.x*r.width,y=p.y*r.height;j?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+    if(stroke.length===1){const p=stroke[0];ctx.lineTo(p.x*r.width+.1,p.y*r.height+.1);}
+    ctx.stroke();
+  });
+}
+function clearCanvas(){strokes=[];currentStroke=null;redraw();}
+function undo(){strokes.pop();redraw();}
+
+canvas.addEventListener("pointerdown",startDraw);
+canvas.addEventListener("pointermove",moveDraw);
+canvas.addEventListener("pointerup",endDraw);
+canvas.addEventListener("pointercancel",endDraw);
+$("clearBtn").addEventListener("click",clearCanvas);
+$("undoBtn").addEventListener("click",undo);
+startBtn.addEventListener("click",runRoulette);
+decideBtn.addEventListener("click",decide);
+$("kanjiOkBtn").addEventListener("click",()=>registerKanji(true));
+$("kanjiNgBtn").addEventListener("click",()=>registerKanji(false));
+reviewBtn.addEventListener("click",startReview);
+$("resetBtn").addEventListener("click",newFullGame);
+window.addEventListener("resize",resizeCanvas);
+setTimeout(resizeCanvas,50);
+buildRealMap();
+</script>
+</body>
+</html>
